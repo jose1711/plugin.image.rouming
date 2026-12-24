@@ -1,13 +1,9 @@
-Od verzie 1.6.0 uprava advancedsettings.xml nie je potrebna.
+Kodi doplnok na prezeranie obrazkov, GIFov a videi z rouming.cz.
+Na prehravanie videi je potrebny doplnok YouTube.
 
-V starsich verziach prehravanie animovanych gifov v GIFniku vyzaduje
-upravu/vytvorenie suboru ```advancedsetting.xml```
-(.kodi/userdata/advancedsettings.xml) a nasledny
-restart Kodi.
+Ovladanie prehliadaca obrazkov a GIFov:
 
-```
-<advancedsettings>
-<videoextensions>
-<add>.gif</add>
-</videoextensions>
-```
+vlavo/vpravo     iny obrazok
+hore/dole        posun komentarov
+OK               skryt/zobrazit komentare
+medzernik/play   prezentacia (pri GIFoch pauza)
