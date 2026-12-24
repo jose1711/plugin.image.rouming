@@ -1,4 +1,6 @@
-Prehravania animovanych gifov v GIFniku vyzaduje
+Od verzie 1.6.0 uprava advancedsettings.xml nie je potrebna.
+
+V starsich verziach prehravanie animovanych gifov v GIFniku vyzaduje
 upravu/vytvorenie suboru ```advancedsetting.xml```
 (.kodi/userdata/advancedsettings.xml) a nasledny
 restart Kodi.

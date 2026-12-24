@@ -1,3 +1,10 @@
+[B]1.6.0:[/B]
+* Pridany Videjnik (videa z YouTube, vyzaduje doplnok YouTube) vratane komentarov
+* Vlastny prehliadac obrazkov a GIFov: nazov a komentare na boku
+  (vlavo/vpravo - iny obrazok, hore/dole - posun komentarov,
+  OK - skrytie komentarov, medzernik/play - prezentacia, pri GIFoch pauza)
+* Oprava komentarov k obrazkom, ktorych nazov obsahuje "gifs" alebo "maso"
+
 [B]1.5.1:[/B]
 * Oprava zobrazovania nazvov s apostrofom v GIFniku (dekodovanie HTML entit)
 * Zjednotenie vzhladu tlacidiel Next/Previous page s ostatnymi polozkami

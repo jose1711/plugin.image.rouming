@@ -4,6 +4,7 @@
 
 import bs4
 import html
+import json
 import re
 import requests
 import sys
@@ -22,6 +23,8 @@ g_Args_URL = sys.argv[0]
 # zmenou premennej MASO_ENABLED na hodnotu 1 vyjadrujete suhlas
 # s podmienkami popisanymi na www.roumenovomaso.cz
 MASO_ENABLED = 0
+# categories of videos which are shown only if MASO_ENABLED is 1
+MASO_CATEGORIES = ('Erotika', 'Porno', 'Maso')
 
 
 def url2img_url(url, site='roumen'):
@@ -51,14 +54,16 @@ def toggle(path):
 def get_object_id(key, kind='file'):
     if kind == 'gif':
         resp = requests.get('%s/roumingGIF.php' % base_url, params={'gif': key})
+    elif kind == 'video':
+        resp = requests.get('%s/roumingVideo.php' % base_url, params={'id': key})
     else:
         resp = requests.get('%s/roumingShow.php' % base_url, params={'file': key})
     m = re.search(r'roumingComments\.php\?object=(\d+)', resp.text)
     return m.group(1) if m else None
 
 
-def fetch_comments(key, kind='file'):
-    object_id = get_object_id(key, kind)
+def fetch_comments(key, kind='file', object_id=None):
+    object_id = object_id or get_object_id(key, kind)
     if not object_id:
         return None
     soup = bs4.BeautifulSoup(
@@ -96,6 +101,95 @@ def add_comments_context(li, key, kind='file'):
     li.addContextMenuItems([('Komentáre', 'RunPlugin(%s)' % url)])
 
 
+def add_pictures(mode, pictures):
+    # the viewer needs the whole list to be able to move to other pictures
+    xbmcgui.Window(10000).setProperty('rouming.' + mode, json.dumps(pictures))
+    for picture in pictures:
+        li = xbmcgui.ListItem(picture['title'])
+        if picture.get('video'):
+            li.setArt({'icon': 'DefaultVideo.png'})
+        else:
+            li.setArt({'thumb': picture['url'], 'icon': 'DefaultPicture.png'})
+        add_comments_context(li, picture['file'], kind=picture.get('kind', 'file'))
+        xbmcplugin.addDirectoryItem(handle=g_AddonHandle,
+                                    url='%s?view%s/%s' % (g_Args_URL, mode,
+                                                          urllib.parse.quote(picture['url'], safe='')),
+                                    listitem=li,
+                                    isFolder=False)
+
+
+def view_picture(mode, url):
+    import viewer
+    pictures = json.loads(xbmcgui.Window(10000).getProperty('rouming.' + mode) or '[]')
+    index = [i for i, picture in enumerate(pictures) if picture['url'] == url]
+    if not index:
+        # opened from favourites
+        name = url.split('/')[-1]
+        pictures = [{'title': urllib.parse.unquote(name).rsplit('.', 1)[0].replace('_', ' '),
+                     'url': url, 'file': name, 'video': mode.startswith('gifs')}]
+    viewer.show(g_AddonPath, pictures, index[0] if index else 0,
+                lambda picture: fetch_comments(picture['file'], picture.get('kind', 'file'), picture.get('object')))
+
+
+def add_page_dir(name, prefix, page):
+    add_dir('[COLOR yellow]%s[/COLOR]' % name, '%s?%s%s' % (g_Args_URL, prefix, page))
+
+
+def list_videos(page):
+    soup = bs4.BeautifulSoup(
+        requests.get('%s/roumingVideoList.php' % base_url, params={'page': page}).text,
+        features="html.parser")
+    for row in soup.select('tr'):
+        cells = row.find_all('td', recursive=False)
+        link = cells[0].find('a', href=re.compile(r'^roumingVideo\.php\?id=\d+')) if len(cells) > 3 else None
+        if not link:
+            continue
+        category = cells[3].get_text(strip=True)
+        if category in MASO_CATEGORIES and not MASO_ENABLED:
+            continue
+        video_id = re.search(r'id=(\d+)', link['href']).group(1)
+        # titles are escaped twice
+        title = html.unescape(link.get_text(strip=True))
+        li = xbmcgui.ListItem(title)
+        li.setInfo(type="video", infoLabels={'title': title,
+                                             'genre': category,
+                                             'plot': '%s\n%s' % (category, cells[2].get_text(strip=True))})
+        li.setProperty('IsPlayable', 'true')
+        add_comments_context(li, video_id, kind='video')
+        xbmcplugin.addDirectoryItem(handle=g_AddonHandle,
+                                    url='%s?%s%s' % (g_Args_URL, 'playvideo', video_id),
+                                    listitem=li,
+                                    isFolder=False)
+    if soup.find('a', href=re.compile(r'[?&]page=%d$' % (page + 1))):
+        add_page_dir('>> Next page', 'videos', page + 1)
+    if page > 1:
+        add_page_dir('<< Previous page', 'videos', page - 1)
+
+
+def is_blocked(youtube_id):
+    # the YouTube addon does not always say why nothing is played
+    client = {'clientName': 'ANDROID', 'clientVersion': '20.10.38', 'androidSdkVersion': 30, 'hl': 'en'}
+    try:
+        status = requests.post('https://www.youtube.com/youtubei/v1/player',
+                               json={'videoId': youtube_id, 'context': {'client': client}},
+                               timeout=8).json()['playabilityStatus']
+        return (status['status'] in ('UNPLAYABLE', 'ERROR')
+                and 'try again' not in str(status.get('reason')).lower())
+    except (requests.RequestException, ValueError, KeyError, TypeError):
+        return False
+
+
+def play_video(video_id):
+    page = requests.get('%s/roumingVideo.php' % base_url, params={'id': video_id}).text
+    m = re.search(r'<iframe[^>]+src="[^"]*youtube(?:-nocookie)?\.com/embed/([\w-]{11})', page)
+    if not m or is_blocked(m.group(1)):
+        xbmcgui.Dialog().notification(g_AddonName, 'Video nie je dostupné', xbmcgui.NOTIFICATION_INFO)
+        xbmcplugin.setResolvedUrl(g_AddonHandle, False, xbmcgui.ListItem())
+        return
+    li = xbmcgui.ListItem(path='plugin://plugin.video.youtube/play/?video_id=%s' % m.group(1))
+    xbmcplugin.setResolvedUrl(g_AddonHandle, True, li)
+
+
 # main()
 base_url = 'https://www.rouming.cz'
 maso_url = 'https://www.roumenovomaso.cz/?agree=on'
@@ -109,6 +203,7 @@ print('Current mode: %s' % mode)
 
 if not mode:
     add_dir('[COLOR red]GIFník[/COLOR]', '%s?%s' % (g_Args_URL, 'gifs1'))
+    add_dir('[COLOR red]Videjník[/COLOR]', '%s?%s' % (g_Args_URL, 'videos1'))
     if MASO_ENABLED:
         add_dir('[COLOR red]MASO[/COLOR]', '%s?%s' % (g_Args_URL, 'maso'))
     add_dir('[COLOR yellow]Best of today[/COLOR]', '%s?%s' % (g_Args_URL, 'today'))
@@ -117,12 +212,9 @@ if not mode:
 
 if mode in intervals:
     soup = bs4.BeautifulSoup(requests.post(f'{base_url}/roumingListTop.php', {'interval': intervals.index(mode)+1}).text, features="html.parser")
+    pictures = []
     for title, jpg in [(x.text, x['href']) for x in soup.select('td > a') if 'roumingShow.php' in x['href']]:
         jpg = re.match(r'roumingShow.php\?file=(.*)', jpg).group(1)
-        print(title, jpg)
-        li = xbmcgui.ListItem(title)
-        li.setInfo(type="image", infoLabels={})
-        add_comments_context(li, jpg)
         if mode == 'month':
             path = 'archived'
         else:
@@ -131,13 +223,16 @@ if mode in intervals:
         url = 'https://www.rouming.cz/%s/%s' % (path, jpg)
         if requests.get(url).status_code != 200:
             path = toggle(path)
-        xbmcplugin.addDirectoryItem(handle=g_AddonHandle,
-                                    url='https://www.rouming.cz/%s/%s' % (path,
-                                                                         jpg),
-                                    listitem=li,
-                                    isFolder=False)
+        pictures.append({'title': ' '.join(title.split()), 'file': jpg,
+                         'url': 'https://www.rouming.cz/%s/%s' % (path, jpg)})
+    add_pictures(mode, pictures)
     xbmcplugin.endOfDirectory(g_AddonHandle)
-elif 'gifs' in mode:
+elif mode.startswith('videos'):
+    list_videos(int(mode[len('videos'):]))
+    xbmcplugin.endOfDirectory(g_AddonHandle)
+elif mode.startswith('playvideo'):
+    play_video(mode[len('playvideo'):])
+elif mode.startswith('gifs'):
     page = int(mode.replace('gifs', ''))
     soup = requests.post(f'{base_url}/roumingGIFList.php', {'page': page, 'submited': 1})
     print(f'page: {page}')
@@ -150,17 +245,12 @@ elif 'gifs' in mode:
     print(urls, titles)
     titles = [html.unescape(''.join(x)) for x in titles]
     gif_ids = re.findall(r'<a name="(\d+)"></a>', soup.text)
+    pictures = []
     for title, url, gif_id in zip(titles, urls, gif_ids):
-        print(title, url)
         if '.gif' in url.split('/')[-1]:
             title += ' (GIF)'
-        li = xbmcgui.ListItem(title)
-        li.setInfo(type="video", infoLabels={})
-        add_comments_context(li, gif_id, kind='gif')
-        xbmcplugin.addDirectoryItem(handle=g_AddonHandle,
-                                    url=url,
-                                    listitem=li,
-                                    isFolder=False)
+        pictures.append({'title': title, 'url': url, 'file': gif_id, 'kind': 'gif', 'video': True})
+    add_pictures(mode, pictures)
     li = xbmcgui.ListItem('[COLOR yellow]>> Next page[/COLOR]')
     xbmcplugin.addDirectoryItem(handle=g_AddonHandle,
                                 url='%s?%s%s' % (g_Args_URL,
@@ -177,7 +267,7 @@ elif 'gifs' in mode:
                                     listitem=li,
                                     isFolder=True)
     xbmcplugin.endOfDirectory(g_AddonHandle)
-elif 'maso' in mode:
+elif mode.startswith('maso'):
     soup = bs4.BeautifulSoup(requests.get(maso_url).text, features="html.parser")
     for img in soup.select('.masoList')[0].findAll('td', attrs={'align': None}):
         print(img)
@@ -192,17 +282,21 @@ elif 'maso' in mode:
                                     listitem=li,
                                     isFolder=False)
     xbmcplugin.endOfDirectory(g_AddonHandle)
+elif mode.startswith('view'):
+    list_mode, _, url = mode[len('view'):].partition('/')
+    view_picture(list_mode, urllib.parse.unquote(url))
 elif mode.startswith('comments'):
     rest = mode[len('comments'):]
-    kind = 'gif' if rest[0] == 'g' else 'file'
+    kind = {'g': 'gif', 'v': 'video'}.get(rest[0], 'file')
     show_comments(urllib.parse.unquote(rest[1:]), kind=kind)
 else:
     data = bs4.BeautifulSoup(requests.get(base_url).text, features="html.parser")
+    pictures = []
     for img in data.select('.roumingList .mw700 table')[0].select('td[width]'):
-        li = xbmcgui.ListItem(img.a.text)
-        li.setInfo(type="image", infoLabels={})
-        add_comments_context(li, re.search(r'.*?file=(.*)', img.a['href']).group(1))
-        xbmcplugin.addDirectoryItem(handle=g_AddonHandle,
-                                    url=url2img_url(img.a['href']), listitem=li,
-                                    isFolder=False)
+        link = img.parent.find('a', href=re.compile(r'roumingComments\.php\?object=\d+'))
+        pictures.append({'title': ' '.join(img.a.text.split()),
+                         'file': re.search(r'.*?file=(.*)', img.a['href']).group(1),
+                         'url': url2img_url(img.a['href']),
+                         'object': link and re.search(r'object=(\d+)', link['href']).group(1)})
+    add_pictures('', pictures)
     xbmcplugin.endOfDirectory(g_AddonHandle)
