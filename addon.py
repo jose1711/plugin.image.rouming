@@ -27,6 +27,13 @@ MASO_ENABLED = 0
 MASO_CATEGORIES = ('Erotika', 'Porno', 'Maso')
 
 
+def clean_title(title):
+    # the website escapes some titles more than once
+    while title != html.unescape(title):
+        title = html.unescape(title)
+    return ' '.join(title.split())
+
+
 def url2img_url(url, site='roumen'):
     if site in 'roumen':
         base = 'https://www.rouming.cz'
@@ -128,7 +135,8 @@ def view_picture(mode, url):
         pictures = [{'title': urllib.parse.unquote(name).rsplit('.', 1)[0].replace('_', ' '),
                      'url': url, 'file': name, 'video': mode.startswith('gifs')}]
     viewer.show(g_AddonPath, pictures, index[0] if index else 0,
-                lambda picture: fetch_comments(picture['file'], picture.get('kind', 'file'), picture.get('object')))
+                lambda picture: fetch_comments(picture['file'], picture.get('kind', 'file'), picture.get('object')),
+                show_comments=xbmcaddon.Addon().getSettingBool('show_comments'))
 
 
 def add_page_dir(name, prefix, page):
@@ -148,8 +156,7 @@ def list_videos(page):
         if category in MASO_CATEGORIES and not MASO_ENABLED:
             continue
         video_id = re.search(r'id=(\d+)', link['href']).group(1)
-        # titles are escaped twice
-        title = html.unescape(link.get_text(strip=True))
+        title = clean_title(link.get_text())
         li = xbmcgui.ListItem(title)
         li.setInfo(type="video", infoLabels={'title': title,
                                              'genre': category,
@@ -223,7 +230,7 @@ if mode in intervals:
         url = 'https://www.rouming.cz/%s/%s' % (path, jpg)
         if requests.get(url).status_code != 200:
             path = toggle(path)
-        pictures.append({'title': ' '.join(title.split()), 'file': jpg,
+        pictures.append({'title': clean_title(title), 'file': jpg,
                          'url': 'https://www.rouming.cz/%s/%s' % (path, jpg)})
     add_pictures(mode, pictures)
     xbmcplugin.endOfDirectory(g_AddonHandle)
@@ -243,7 +250,7 @@ elif mode.startswith('gifs'):
     titles = re.findall(r'(?:<video .+?title="([^"]*)")|(?:alt=\'([^\']+)\')',
                         soup.text)
     print(urls, titles)
-    titles = [html.unescape(''.join(x)) for x in titles]
+    titles = [clean_title(''.join(x)) for x in titles]
     gif_ids = re.findall(r'<a name="(\d+)"></a>', soup.text)
     pictures = []
     for title, url, gif_id in zip(titles, urls, gif_ids):
@@ -274,7 +281,7 @@ elif mode.startswith('maso'):
         if not img.a:
             continue
         print(img)
-        li = xbmcgui.ListItem(img.a.text)
+        li = xbmcgui.ListItem(clean_title(img.a.text))
         li.setInfo(type="image", infoLabels={})
         xbmcplugin.addDirectoryItem(handle=g_AddonHandle,
                                     url=url2img_url(img.a['href'],
@@ -294,7 +301,7 @@ else:
     pictures = []
     for img in data.select('.roumingList .mw700 table')[0].select('td[width]'):
         link = img.parent.find('a', href=re.compile(r'roumingComments\.php\?object=\d+'))
-        pictures.append({'title': ' '.join(img.a.text.split()),
+        pictures.append({'title': clean_title(img.a.text),
                          'file': re.search(r'.*?file=(.*)', img.a['href']).group(1),
                          'url': url2img_url(img.a['href']),
                          'object': link and re.search(r'object=(\d+)', link['href']).group(1)})

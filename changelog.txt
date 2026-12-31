@@ -1,3 +1,10 @@
+[B]1.7.0:[/B]
+* GIFnik: vlavo/vpravo - pretacanie, hore/dole - posun komentarov a na ich konci
+  iny GIF, OK - ovladaci panel a pauza, info/menu - skrytie komentarov
+* Medzernik/play zobrazi ovladaci panel a prepne pauzu
+* Nastavenie, ci sa maju komentare zobrazit automaticky
+* Oprava nazvov, v ktorych ostavali HTML entity (napr. &#039;)
+
 [B]1.6.0:[/B]
 * Pridany Videjnik (videa z YouTube, vyzaduje doplnok YouTube) vratane komentarov
 * Vlastny prehliadac obrazkov a GIFov: nazov a komentare na boku

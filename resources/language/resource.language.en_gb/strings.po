@@ -1,0 +1,20 @@
+# Kodi Media Center language file
+# Addon Name: Rouming
+# Addon id: plugin.image.rouming
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: en_gb\n"
+
+msgctxt "#30000"
+msgid "Viewer"
+msgstr ""
+
+msgctxt "#30001"
+msgid "Show comments automatically"
+msgstr ""
+
+msgctxt "#30002"
+msgid "Comments can always be shown or hidden with the context menu button."
+msgstr ""

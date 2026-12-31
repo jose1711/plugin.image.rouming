@@ -3,7 +3,23 @@ Na prehravanie videi je potrebny doplnok YouTube.
 
 Ovladanie prehliadaca obrazkov a GIFov:
 
+Obrazky:
+
 vlavo/vpravo     iny obrazok
 hore/dole        posun komentarov
 OK               skryt/zobrazit komentare
-medzernik/play   prezentacia (pri GIFoch pauza)
+medzernik/play   prezentacia
+
+GIFy:
+
+vlavo/vpravo     pretacanie
+hore/dole        posun komentarov, na ich konci (alebo ked su skryte) iny GIF
+OK               ovladaci panel, druhe stlacenie pauza
+medzernik/play   ovladaci panel a pauza/pokracovanie
+
+info/menu        skryt/zobrazit komentare (obrazky aj GIFy)
+
+Ovladaci panel sa zobrazi aj pri pretacani a pohybe mysi. Skryje ho tlacidlo Spat,
+sam sa skryje po 5 sekundach (okrem pauzy).
+
+Automaticke zobrazenie komentarov sa da vypnut v nastaveniach doplnku.

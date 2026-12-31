@@ -61,5 +61,56 @@
 			<left>0</left><top>0</top><width>1</width><height>1</height>
 			<texturefocus></texturefocus><texturenofocus></texturenofocus><label></label>
 		</control>
+		<control type="group">
+			<visible allowhiddenfocus="true">!String.IsEmpty(Window.Property(osd))</visible>
+			<animation effect="slide" end="260,0" time="0" condition="!String.IsEmpty(Window.Property(panel))">Conditional</animation>
+			<control type="button" id="221">
+				<!-- clicks next to the slider must not switch to another picture -->
+				<left>0</left><top>980</top><width>1400</width><height>100</height>
+				<texturefocus colordiffuse="D0101010">rouming-white.png</texturefocus>
+				<texturenofocus colordiffuse="D0101010">rouming-white.png</texturenofocus><label></label>
+			</control>
+			<control type="button" id="212">
+				<left>20</left><top>990</top><width>80</width><height>80</height>
+				<texturefocus></texturefocus><texturenofocus></texturenofocus><label></label>
+			</control>
+			<control type="image">
+				<left>28</left><top>998</top><width>64</width><height>64</height>
+				<texture>rouming-pause.png</texture>
+				<visible>!Player.Paused</visible>
+			</control>
+			<control type="image">
+				<left>28</left><top>998</top><width>64</width><height>64</height>
+				<texture>rouming-play.png</texture>
+				<visible>Player.Paused</visible>
+			</control>
+			<control type="label">
+				<left>120</left><top>1005</top><width>120</width><height>50</height>
+				<font>font13</font><textcolor>FFFFFFFF</textcolor><aligny>center</aligny>
+				<label>$INFO[Player.Time]</label>
+			</control>
+			<control type="label">
+				<left>1250</left><top>1005</top><width>120</width><height>50</height>
+				<font>font13</font><textcolor>FFFFFFFF</textcolor><align>right</align><aligny>center</aligny>
+				<label>$INFO[Player.Duration]</label>
+			</control>
+			<control type="progress">
+				<left>250</left><top>1026</top><width>990</width><height>8</height>
+				<texturebg colordiffuse="FF555555">rouming-white.png</texturebg>
+				<lefttexture></lefttexture><righttexture></righttexture><overlaytexture></overlaytexture>
+				<midtexture colordiffuse="FF2A8FD8">rouming-white.png</midtexture>
+				<info>Player.Progress</info>
+			</control>
+			<control type="slider" id="220">
+				<left>250</left><top>1017</top><width>990</width><height>26</height>
+				<!-- the size of the nib depends on the size of this texture -->
+				<texturesliderbar colordiffuse="00FFFFFF">rouming-nib.png</texturesliderbar>
+				<textureslidernib colordiffuse="FFFFFFFF">rouming-nib.png</textureslidernib>
+				<textureslidernibfocus colordiffuse="FF2A8FD8">rouming-nib.png</textureslidernibfocus>
+				<info>Player.Progress</info>
+				<!-- only for the mouse -->
+				<action>seek</action>
+			</control>
+		</control>
 	</controls>
 </window>
